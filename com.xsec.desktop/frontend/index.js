@@ -85,6 +85,8 @@ svg { width: 16px; height: 16px; flex: none; }
 .chip.is-on { background: var(--ui-subtle); color: var(--ui-text); font-weight: 600; }
 .app.no-chips .list-wrap { border-top: 1px solid var(--ui-hair); }
 .list-wrap { flex: 1; min-height: 0; overflow-y: auto; }
+.list-wrap.is-stale { opacity: .5; }
+.list-wrap.is-stale .item, .list-wrap.is-stale .more { pointer-events: none; }
 
 .item { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 7px 10px 7px 12px; border-bottom: 1px solid var(--ui-hair); }
 .item:hover, .item:focus-within { background: var(--ui-subtle); }
@@ -310,13 +312,15 @@ function centerMessage(name,title,body,action){
 }
 
 // ---- 列表 ----
+function listKey(state){return JSON.stringify([state.scope,state.kind,state.query.trim()])}
 function listParams(state,extra){return{assignmentOnly:state.scope==="assignment",kinds:state.kind==="all"?undefined:[state.kind],query:state.query.trim()||undefined,limit:PAGE_SIZE,...extra}}
 function cancelSearch(state){if(state.searchTimer!==undefined){clearTimeout(state.searchTimer);state.searchTimer=undefined}}
-function scheduleSearch(state){cancelSearch(state);state.listRev+=1;state.searchTimer=setTimeout(()=>{state.searchTimer=undefined;loadOutcomes(state,{counts:true})},SEARCH_DEBOUNCE_MS)}
+function scheduleSearch(state){cancelSearch(state);state.listRev+=1;state.countsStale=true;state.searchTimer=setTimeout(()=>{state.searchTimer=undefined;loadOutcomes(state,{counts:true})},SEARCH_DEBOUNCE_MS)}
 // 数量取自不带类型筛选的结果，选了类型之后再补一次只取数量的请求；选类型本身不用重取数量。
 function loadOutcomes(state,options){
   cancelSearch(state);
-  const rev=++state.listRev,wanted=state.kind==="all"?undefined:[state.kind],withCounts=options?.counts!==false;
+  const key=listKey(state),rev=++state.listRev,wanted=state.kind==="all"?undefined:[state.kind],withCounts=options?.counts!==false||state.countsStale;
+  if(withCounts)state.countsStale=true;
   state.loading=true;state.stopped=false;state.error=null;state.loadingMore=false;renderList(state);
   console.info("project-outcomes.request.started",{method:"xsec.outcomes.list"});
   const main=state.invoke({method:"xsec.outcomes.list",params:listParams(state)});
@@ -324,9 +328,9 @@ function loadOutcomes(state,options){
   void Promise.all([main,side]).then(([page,all])=>{
     if(rev!==state.listRev)return;
     console.info("project-outcomes.request.completed",{method:"xsec.outcomes.list",count:items(page).length});
-    state.items=items(page);state.nextOffset=page?.next_offset??null;state.loading=false;state.updatedAt=Date.now();
-    const source=wanted?all:page;if(source){state.counts=source.counts??{};state.total=source.total??items(source).length}
-    renderList(state);
+    state.items=items(page);state.nextOffset=page?.next_offset??null;state.loading=false;state.updatedAt=Date.now();state.loadedKey=key;
+    const source=wanted?all:page;if(source){state.counts=source.counts??{};state.total=source.total??items(source).length;state.countsStale=false}
+    renderList(state);if(state.nodes.list)state.nodes.list.scrollTop=0;
   }).catch((error)=>{
     if(rev!==state.listRev)return;
     console.error("project-outcomes.request.failed",{method:"xsec.outcomes.list",message:failure(error)});
@@ -334,7 +338,7 @@ function loadOutcomes(state,options){
   });
 }
 function loadMore(state){
-  if(state.loadingMore||state.nextOffset===null)return;
+  if(state.loading||state.loadingMore||state.nextOffset===null)return;
   const rev=state.listRev;state.loadingMore=true;renderList(state);
   void state.invoke({method:"xsec.outcomes.list",params:listParams(state,{offset:state.nextOffset})}).then((page)=>{
     if(rev!==state.listRev)return;
@@ -344,7 +348,7 @@ function loadMore(state){
     state.loadingMore=false;renderList(state);toast(state,"加载更多失败："+failure(error),true);
   });
 }
-function stopLoading(state){state.listRev+=1;state.loading=false;state.loadingMore=false;state.stopped=true;renderList(state)}
+function stopLoading(state){cancelSearch(state);state.listRev+=1;state.loading=false;state.loadingMore=false;state.stopped=true;renderList(state)}
 function setScope(state,value){if(state.scope===value)return;state.scope=value;loadOutcomes(state,{counts:true})}
 function setKind(state,value){if(state.kind===value)return;state.kind=value;loadOutcomes(state,{counts:false})}
 function clearFilters(state){state.query="";state.kind="all";if(state.nodes.input)state.nodes.input.value="";loadOutcomes(state,{counts:true})}
@@ -395,15 +399,16 @@ function renderList(state){
   nodes.refresh.setAttribute("aria-busy","false");nodes.refresh.replaceChildren(icon(state.loading?"stop":"refresh"));nodes.refresh.setAttribute("aria-label",state.loading?"停止读取":"刷新项目成果");
   nodes.progress.hidden=!state.loading;renderChips(state);
   nodes.err.replaceChildren();if(state.error)nodes.err.append(errorBar(state,"读取失败："+state.error,()=>loadOutcomes(state,{counts:true})));
-  const body=nodes.list;
+  const body=nodes.list;body.classList.remove("is-stale");
   if(loadingFirst)body.replaceChildren(skeletonRows());
   else if(state.stopped&&!state.items.length)body.replaceChildren(centerMessage("stop","已停止读取","",button("btn","重新读取",()=>loadOutcomes(state,{counts:true}))));
   else if(!state.items.length&&!state.error){
     const clear=filtered?button("btn",state.query.trim()?"清除搜索":"显示全部",()=>clearFilters(state)):null;
     body.replaceChildren(filtered?centerMessage("search","没有匹配的成果","换个关键词，或在整个项目范围里查找。",clear):centerMessage("box","还没有项目成果","Agent 确认的漏洞、证据和报告会显示在这里。"));
   }else{
+    body.classList.toggle("is-stale",state.loadedKey!==listKey(state));
     const list=el("div",""),single=state.kind!=="all"||Object.values(state.counts).filter(Boolean).length<=1;for(const row of state.items)list.append(outcomeRow(state,row,{plainKind:single}));
-    if(state.nextOffset!==null){const more=button("more",state.loadingMore?"正在加载…":"加载更多",()=>loadMore(state));more.disabled=state.loadingMore;list.append(more)}
+    if(state.nextOffset!==null){const more=button("more",state.loadingMore?"正在加载…":"加载更多",()=>loadMore(state));more.disabled=state.loadingMore||state.loading;list.append(more)}
     if(state.stopped){const note=el("div","stopped");note.append(el("span","","已停止读取，列表可能与当前搜索和筛选不一致"),button("err-retry","重新读取",()=>loadOutcomes(state,{counts:true})));list.prepend(note)}
     body.replaceChildren(list);
   }
@@ -413,10 +418,11 @@ function renderList(state){
 // ---- 详情 ----
 function closeMenu(state){state.menuClose?.();state.menuClose=undefined}
 function openOutcome(state,row){
+  state.listScroll=state.nodes.list?.scrollTop??0;
   openDetail(state,{type:"outcome",method:"xsec.outcomes.get",params:{outcomeId:row.outcome_id},crumb:CRUMB[row.kind]??"成果",back:()=>backToList(state),referenceable:true,sourceable:true});
 }
 function backToList(state){
-  state.detailRev+=1;closeMenu(state);state.view="list";buildListShell(state);renderList(state);
+  state.detailRev+=1;closeMenu(state);state.view="list";buildListShell(state);renderList(state);if(state.nodes.list)state.nodes.list.scrollTop=state.listScroll??0;
 }
 function openDetail(state,spec){
   closeMenu(state);state.view="detail";state.spec=spec;state.detail=null;state.detailError=null;state.detailLoading=true;state.showRaw=false;
@@ -571,13 +577,13 @@ function reset(state){
   const app=el("main","app");state.nodes={app};state.root.append(app);
 }
 function update(state,context){
-  state.context=contextInfo(context);state.items=[];state.counts={};state.total=0;state.nextOffset=null;state.error=null;state.loading=false;
+  state.context=contextInfo(context);state.items=[];state.counts={};state.total=0;state.nextOffset=null;state.error=null;state.loading=false;state.loadedKey=null;state.countsStale=true;
   if(state.scope==="assignment"&&!state.context.assignmentId)state.scope="project";
   reset(state);
   if(isOutcomesTool(state)){state.view="list";buildListShell(state);loadOutcomes(state,{counts:true})}else refreshView(state);
 }
 function createController(host){
-  const state={invoke:(options)=>invoke(host,options),root:null,context:contextInfo(host.context),scope:"project",kind:"all",query:"",items:[],counts:{},total:0,nextOffset:null,loading:false,loadingMore:false,stopped:false,error:null,updatedAt:null,view:"list",spec:null,detail:null,detailError:null,detailLoading:false,showRaw:false,listRev:0,detailRev:0,searchTimer:undefined,toastTimer:undefined,menuClose:undefined,nodes:{}};
+  const state={invoke:(options)=>invoke(host,options),root:null,context:contextInfo(host.context),scope:"project",kind:"all",query:"",items:[],counts:{},total:0,nextOffset:null,loading:false,loadingMore:false,stopped:false,error:null,updatedAt:null,view:"list",spec:null,detail:null,detailError:null,detailLoading:false,showRaw:false,listRev:0,detailRev:0,countsStale:false,loadedKey:null,listScroll:0,searchTimer:undefined,toastTimer:undefined,menuClose:undefined,nodes:{}};
   return{mount(root){console.info("project-outcomes.mount",{tool:state.context.tool});state.root=root;update(state,host.context)},update(context){update(state,context)},dispose(){console.debug("project-outcomes.dispose",{tool:state.context.tool});cancelSearch(state);closeMenu(state);clearTimeout(state.toastTimer);state.listRev+=1;state.detailRev+=1;state.root?.replaceChildren()}};
 }
 export function activate(host){console.debug("project-outcomes.activate",{apiVersion:host.apiVersion});return createController(host)}

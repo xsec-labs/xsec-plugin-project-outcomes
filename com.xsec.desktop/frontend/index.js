@@ -85,7 +85,8 @@ svg { width: 16px; height: 16px; flex: none; }
 .chip.is-on { background: var(--ui-subtle); color: var(--ui-text); font-weight: 600; }
 .app.no-chips .list-wrap { border-top: 1px solid var(--ui-hair); }
 .list-wrap { flex: 1; min-height: 0; overflow-y: auto; }
-.list-wrap.is-stale { opacity: .5; pointer-events: none; }
+.list-wrap.is-stale { opacity: .5; }
+.list-wrap.is-stale .item, .list-wrap.is-stale .more { pointer-events: none; }
 
 .item { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 7px 10px 7px 12px; border-bottom: 1px solid var(--ui-hair); }
 .item:hover, .item:focus-within { background: var(--ui-subtle); }

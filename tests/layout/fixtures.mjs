@@ -32,8 +32,8 @@ function hostFor(context) {
     apiVersion: 1,
     context,
     request: async (method) => {
-      if (method === "xsec.outcomes.list") return LIST;
-      if (method === "xsec.outcomes.get") return DETAIL;
+      if (method === "host.project.outcomes.list") return LIST;
+      if (method === "host.project.outcomes.get") return DETAIL;
       throw new Error(`layout harness has no fixture for ${method}`);
     },
   };

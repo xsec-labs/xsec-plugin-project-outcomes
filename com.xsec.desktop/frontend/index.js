@@ -189,6 +189,7 @@ const CRUMB={finding:"漏洞",evidence:"证据",report:"报告","shared-finding"
 const TOOL_TITLE={"project-outcomes":"项目成果","finding-detail":"漏洞详情","report-detail":"报告详情","task-detail":"任务详情","evidence-detail":"证据详情"};
 const KIND_ICON={finding:"warn",evidence:"file",report:"report","shared-finding":"warn","passive-finding":"warn","task-conclusion":"check"};
 const SOURCE={finding:"finding-detail",evidence:"evidence-detail",report:"report-detail","task-conclusion":"task-detail"};
+const TOOL_KIND={"finding-detail":"finding","evidence-detail":"evidence","report-detail":"report","task-detail":"task-conclusion"};
 const FIELD={description:"说明",impact:"影响",reproduction_steps:"复现步骤",remediation:"修复建议",confidence:"置信度",endpoint:"端点",parameter:"参数",executive_summary:"执行摘要",scope:"范围",methodology:"方法",limitations:"限制",conclusion:"结论",filename:"文件名",kind:"类别",content_type:"内容类型",sha256:"SHA256",assignment_id:"任务",run_id:"运行",finding_id:"漏洞 ID",report_id:"报告 ID"};
 // 严重度：危、高、中、低；表里没有的值原样显示。
 const SEVERITY={critical:["危","c"],high:["高","h"],medium:["中","m"],low:["低","l"],info:["信息","k"],informational:["信息","k"]};
@@ -277,7 +278,21 @@ function invoke(host,options){
 }
 function isOutcomesTool(state){return state.context.tool==="project-outcomes"}
 function contextInfo(context){const workspace=context?.workspace??{},binding=workspace.binding??{};return{tool:context?.tool?.kind??"project-outcomes",mode:workspace.mode,entityId:context?.tool?.entityId,assignmentId:binding.assignmentId,canAdd:workspace.canAddComposerReference===true}}
-function outcomeSource(context,row){const toolId=SOURCE[row.kind],entityId=row.kind==="task-conclusion"?row.assignment_id:row.entity_id;if(context.mode==="observe"&&toolId==="task-detail")return undefined;return toolId&&entityId?{toolId,entityId}:undefined}
+function outcomeSource(context,row){
+  const toolId=SOURCE[row.kind];
+  const rawEntityId=row.kind==="task-conclusion"?row.assignment_id:row.entity_id;
+  const outcomeId=text(row.outcome_id,"")||(row.kind&&rawEntityId?`${row.kind}:${rawEntityId}`:"");
+  if(context.mode==="observe"&&toolId==="task-detail")return undefined;
+  return toolId&&outcomeId?{toolId,outcomeId,entityId:rawEntityId||outcomeId}:undefined;
+}
+function resolveOutcomeParams(context){
+  const raw=text(context?.entityId,"");
+  if(!raw)return{};
+  if(raw.includes(":"))return{outcomeId:raw};
+  const kind=TOOL_KIND[context?.tool];
+  if(kind)return{outcomeId:`${kind}:${raw}`,entityId:raw,kind,toolId:context.tool};
+  return{outcomeId:raw,entityId:raw,toolId:context?.tool};
+}
 
 // ---- 提示 ----
 function toast(state,message,error){
@@ -293,7 +308,7 @@ function addReference(state,target,outcomeId){
 function openSource(state,row){
   const target=outcomeSource(state.context,row);if(!target)return;
   console.info("project-outcomes.source-open.started",{toolId:target.toolId});
-  void state.invoke({method:"host.workspace.tool.open",params:{pluginId:"com.xsec.workspace.project-outcomes",toolId:target.toolId,title:outcomeTitle(row),entityId:target.entityId}}).then(()=>{console.info("project-outcomes.source-open.completed",{toolId:target.toolId})}).catch((error)=>{console.error("project-outcomes.source-open.failed",{toolId:target.toolId,message:failure(error)});toast(state,"打开来源失败："+failure(error),true)});
+  void state.invoke({method:"host.workspace.tool.open",params:{pluginId:"com.xsec.workspace.project-outcomes",toolId:target.toolId,title:outcomeTitle(row),entityId:target.outcomeId}}).then(()=>{console.info("project-outcomes.source-open.completed",{toolId:target.toolId})}).catch((error)=>{console.error("project-outcomes.source-open.failed",{toolId:target.toolId,message:failure(error)});toast(state,"打开来源失败："+failure(error),true)});
 }
 function copyText(state,value,done){
   const write=navigator.clipboard?.writeText?.(value);
@@ -579,9 +594,9 @@ function renderEvidenceList(state,body,rows){
 // ---- 生命周期 ----
 function refreshView(state){
   const context=state.context;
-  if(context.tool==="task-detail"&&context.entityId)return openDetail(state,{type:"task",method:"host.project.outcomes.get",params:{outcomeId:context.entityId},crumb:"任务"});
+  if(context.tool==="task-detail"&&context.entityId)return openDetail(state,{type:"task",method:"host.project.outcomes.get",params:resolveOutcomeParams(context),crumb:"任务"});
   if(context.tool==="evidence-detail"&&!context.entityId)return openDetail(state,{type:"evidenceList",method:"host.project.evidence.list",params:{},crumb:"证据"});
-  if(context.entityId)return openDetail(state,{type:"outcome",method:"host.project.outcomes.get",params:{outcomeId:context.entityId},crumb:"成果",referenceable:false,sourceable:false});
+  if(context.entityId)return openDetail(state,{type:"outcome",method:"host.project.outcomes.get",params:resolveOutcomeParams(context),crumb:"成果",referenceable:false,sourceable:false});
   state.view="empty";state.nodes.app.className="app";
   const head=el("div","head"),body=el("div","body");head.append(el("h1","title",TOOL_TITLE[context.tool]??"项目成果"));body.append(centerMessage("box",context.tool==="task-detail"?"选中工具调用或任务事件后，会在此展示输入、输出与执行状态。":"请选择成果后查看详情。"));state.nodes.app.replaceChildren(head,body);
 }
@@ -600,4 +615,5 @@ function createController(host){
   const state={invoke:(options)=>invoke(host,options),root:null,context:contextInfo(host.context),scope:"project",kind:"all",query:"",items:[],counts:{},total:0,nextOffset:null,loading:false,loadingMore:false,stopped:false,error:null,updatedAt:null,view:"list",spec:null,detail:null,detailError:null,detailLoading:false,showRaw:false,listRev:0,detailRev:0,countsStale:false,loadedKey:null,listScroll:0,searchTimer:undefined,toastTimer:undefined,menuClose:undefined,nodes:{}};
   return{mount(root){console.info("project-outcomes.mount",{tool:state.context.tool});state.root=root;update(state,host.context)},update(context){update(state,context)},dispose(){console.debug("project-outcomes.dispose",{tool:state.context.tool});cancelSearch(state);closeMenu(state);clearTimeout(state.toastTimer);state.listRev+=1;state.detailRev+=1;state.root?.replaceChildren()}};
 }
+export { outcomeSource, resolveOutcomeParams };
 export function activate(host){console.debug("project-outcomes.activate",{apiVersion:host.apiVersion});return createController(host)}

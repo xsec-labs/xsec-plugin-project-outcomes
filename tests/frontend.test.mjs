@@ -94,13 +94,21 @@ test("renderTaskBody formats integer percentage progress (0, 1, 75, 100) without
       const ctx = { kind: "workspace-tool", tool: { id: "task-detail", kind: "task-detail", entityId: "task-conclusion:A1" }, workspace: { binding: { projectId: "p1" } } };
       const host = {
         apiVersion: 1, context: ctx, onTheme() { return { dispose() {} }; },
-        async request() { return { outcome_id: "task-conclusion:A1", kind: "task-conclusion", status: "completed", details: { id: "A1234567890", progress: input, run_id: "run-1", status: "completed" } }; },
+        async request() {
+          const full = "中".repeat(700) + "结尾标记";
+          return {
+            outcome_id: "task-conclusion:A1", kind: "task-conclusion", status: "completed",
+            summary: full.slice(0, 680) + "…",
+            details: { id: "A1234567890", progress: input, run_id: "run-1", status: "completed", summary: full },
+          };
+        },
       };
       const ctrl = mod.activate(host);
       await ctrl.mount(root, ctx);
       await new Promise((r) => setTimeout(r, 20));
       assert.ok(root.textContent.includes(`进度 ${want}`), `input=${input}: got ${root.textContent}`);
       assert.equal(findWidth(root), want, `input=${input}: bar width mismatch`);
+      assert.ok(root.textContent.includes("结尾标记"), `input=${input}: full details.summary tail missing`);
       ctrl.dispose();
     }
   } finally {

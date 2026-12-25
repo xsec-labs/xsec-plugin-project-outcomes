@@ -268,13 +268,11 @@ function confidence(value){if(value===null||value===undefined||value==="")return
 
 function invoke(host,options){
   const {method,params}=options;
-  if(method==="xsec.outcomes.list")return host.request("xsec.outcomes.list",params);
-  if(method==="xsec.outcomes.get")return host.request("xsec.outcomes.get",params);
-  if(method==="xsec.outcomes.resolve")return host.request("xsec.outcomes.resolve",params);
-  if(method==="xsec.outcomes.task.get")return host.request("xsec.outcomes.task.get",params);
-  if(method==="xsec.outcomes.evidence.list")return host.request("xsec.outcomes.evidence.list",params);
-  if(method==="xsec.outcomes.reference.add")return host.request("xsec.outcomes.reference.add",params);
-  if(method==="xsec.workspace.tool.open")return host.request("xsec.workspace.tool.open",params);
+  if(method==="host.project.outcomes.list")return host.request("host.project.outcomes.list",params);
+  if(method==="host.project.outcomes.get")return host.request("host.project.outcomes.get",params);
+  if(method==="host.project.evidence.list")return host.request("host.project.evidence.list",params);
+  if(method==="host.workspace.composer.insert")return host.request("host.workspace.composer.insert",params);
+  if(method==="host.workspace.tool.open")return host.request("host.workspace.tool.open",params);
   throw new Error("Unsupported project outcomes request: "+method);
 }
 function isOutcomesTool(state){return state.context.tool==="project-outcomes"}
@@ -288,14 +286,14 @@ function toast(state,message,error){
   state.root.append(node);state.nodes.toast=node;state.toastTimer=setTimeout(()=>{node.remove();if(state.nodes.toast===node)state.nodes.toast=undefined},TOAST_MS);
 }
 function addReference(state,target,outcomeId){
-  const params=target==="collection"?{target}:{target,outcomeId};
+  const reference=target==="collection"?{target}:{target,outcomeId};
   console.info("project-outcomes.reference.started",{target});
-  void state.invoke({method:"xsec.outcomes.reference.add",params}).then(()=>{console.info("project-outcomes.reference.completed",{target});toast(state,"已引用到对话",false)}).catch((error)=>{console.error("project-outcomes.reference.failed",{target,message:failure(error)});toast(state,"引用到对话失败："+failure(error),true)});
+  void state.invoke({method:"host.workspace.composer.insert",params:{kind:"outcome-reference",reference}}).then(()=>{console.info("project-outcomes.reference.completed",{target});toast(state,"已引用到对话",false)}).catch((error)=>{console.error("project-outcomes.reference.failed",{target,message:failure(error)});toast(state,"引用到对话失败："+failure(error),true)});
 }
 function openSource(state,row){
   const target=outcomeSource(state.context,row);if(!target)return;
   console.info("project-outcomes.source-open.started",{toolId:target.toolId});
-  void state.invoke({method:"xsec.workspace.tool.open",params:{pluginId:"com.xsec.workspace.project-outcomes",toolId:target.toolId,title:outcomeTitle(row),entityId:target.entityId}}).then(()=>{console.info("project-outcomes.source-open.completed",{toolId:target.toolId})}).catch((error)=>{console.error("project-outcomes.source-open.failed",{toolId:target.toolId,message:failure(error)});toast(state,"打开来源失败："+failure(error),true)});
+  void state.invoke({method:"host.workspace.tool.open",params:{pluginId:"com.xsec.workspace.project-outcomes",toolId:target.toolId,title:outcomeTitle(row),entityId:target.entityId}}).then(()=>{console.info("project-outcomes.source-open.completed",{toolId:target.toolId})}).catch((error)=>{console.error("project-outcomes.source-open.failed",{toolId:target.toolId,message:failure(error)});toast(state,"打开来源失败："+failure(error),true)});
 }
 function copyText(state,value,done){
   const write=navigator.clipboard?.writeText?.(value);
@@ -336,25 +334,25 @@ function loadOutcomes(state,options){
   const key=listKey(state),rev=++state.listRev,wanted=state.kind==="all"?undefined:[state.kind],withCounts=options?.counts!==false||state.countsStale;
   if(withCounts)state.countsStale=true;
   state.loading=true;state.stopped=false;state.error=null;state.loadingMore=false;renderList(state);
-  console.info("project-outcomes.request.started",{method:"xsec.outcomes.list"});
-  const main=state.invoke({method:"xsec.outcomes.list",params:listParams(state)});
-  const side=wanted&&withCounts?state.invoke({method:"xsec.outcomes.list",params:{...listParams(state),kinds:undefined,limit:1}}).catch(()=>null):Promise.resolve(null);
+  console.info("project-outcomes.request.started",{method:"host.project.outcomes.list"});
+  const main=state.invoke({method:"host.project.outcomes.list",params:listParams(state)});
+  const side=wanted&&withCounts?state.invoke({method:"host.project.outcomes.list",params:{...listParams(state),kinds:undefined,limit:1}}).catch(()=>null):Promise.resolve(null);
   void Promise.all([main,side]).then(([page,all])=>{
     if(rev!==state.listRev)return;
-    console.info("project-outcomes.request.completed",{method:"xsec.outcomes.list",count:items(page).length});
+    console.info("project-outcomes.request.completed",{method:"host.project.outcomes.list",count:items(page).length});
     state.items=items(page);state.nextOffset=page?.next_offset??null;state.loading=false;state.updatedAt=Date.now();state.loadedKey=key;
     const source=wanted?all:page;if(source){state.counts=source.counts??{};state.total=source.total??items(source).length;state.countsStale=false}
     renderList(state);if(state.nodes.list)state.nodes.list.scrollTop=0;
   }).catch((error)=>{
     if(rev!==state.listRev)return;
-    console.error("project-outcomes.request.failed",{method:"xsec.outcomes.list",message:failure(error)});
+    console.error("project-outcomes.request.failed",{method:"host.project.outcomes.list",message:failure(error)});
     state.loading=false;state.error=failure(error);renderList(state);
   });
 }
 function loadMore(state){
   if(state.loading||state.loadingMore||state.nextOffset===null)return;
   const rev=state.listRev;state.loadingMore=true;renderList(state);
-  void state.invoke({method:"xsec.outcomes.list",params:listParams(state,{offset:state.nextOffset})}).then((page)=>{
+  void state.invoke({method:"host.project.outcomes.list",params:listParams(state,{offset:state.nextOffset})}).then((page)=>{
     if(rev!==state.listRev)return;
     state.items=state.items.concat(items(page));state.nextOffset=page?.next_offset??null;state.loadingMore=false;renderList(state);
   }).catch((error)=>{
@@ -434,7 +432,7 @@ function renderList(state){
 function closeMenu(state){state.menuClose?.();state.menuClose=undefined}
 function openOutcome(state,row){
   state.listScroll=state.nodes.list?.scrollTop??0;
-  openDetail(state,{type:"outcome",method:"xsec.outcomes.get",params:{outcomeId:row.outcome_id},crumb:CRUMB[row.kind]??"成果",back:()=>backToList(state),referenceable:true,sourceable:true});
+  openDetail(state,{type:"outcome",method:"host.project.outcomes.get",params:{outcomeId:row.outcome_id},crumb:CRUMB[row.kind]??"成果",back:()=>backToList(state),referenceable:true,sourceable:true});
 }
 function backToList(state){
   state.detailRev+=1;closeMenu(state);state.view="list";buildListShell(state);renderList(state);if(state.nodes.list)state.nodes.list.scrollTop=state.listScroll??0;
@@ -581,9 +579,9 @@ function renderEvidenceList(state,body,rows){
 // ---- 生命周期 ----
 function refreshView(state){
   const context=state.context;
-  if(context.tool==="task-detail"&&context.entityId)return openDetail(state,{type:"task",method:"xsec.outcomes.task.get",params:{},crumb:"任务"});
-  if(context.tool==="evidence-detail"&&!context.entityId)return openDetail(state,{type:"evidenceList",method:"xsec.outcomes.evidence.list",params:{},crumb:"证据"});
-  if(context.entityId)return openDetail(state,{type:"outcome",method:"xsec.outcomes.resolve",params:{},crumb:"成果",referenceable:false,sourceable:false});
+  if(context.tool==="task-detail"&&context.entityId)return openDetail(state,{type:"task",method:"host.project.outcomes.get",params:{outcomeId:context.entityId},crumb:"任务"});
+  if(context.tool==="evidence-detail"&&!context.entityId)return openDetail(state,{type:"evidenceList",method:"host.project.evidence.list",params:{},crumb:"证据"});
+  if(context.entityId)return openDetail(state,{type:"outcome",method:"host.project.outcomes.get",params:{outcomeId:context.entityId},crumb:"成果",referenceable:false,sourceable:false});
   state.view="empty";state.nodes.app.className="app";
   const head=el("div","head"),body=el("div","body");head.append(el("h1","title",TOOL_TITLE[context.tool]??"项目成果"));body.append(centerMessage("box",context.tool==="task-detail"?"选中工具调用或任务事件后，会在此展示输入、输出与执行状态。":"请选择成果后查看详情。"));state.nodes.app.replaceChildren(head,body);
 }

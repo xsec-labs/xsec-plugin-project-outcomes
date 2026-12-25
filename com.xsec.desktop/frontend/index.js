@@ -580,9 +580,10 @@ function renderTaskBody(body,payload){
   }
   const info=safe(payload.details)??{},taskId=text(info.id??payload.id),taskStatus=payload.status??info.status,rawProgress=payload.progress??info.progress,runId=payload.run_id??info.run_id,taskSummary=typeof payload.summary==="string"&&payload.summary.trim()?payload.summary:info.summary;
   body.append(el("h2","","任务 "+taskId.slice(0,TASK_ID_DISPLAY_LENGTH)));
-  const meta=el("div","meta"),progress=Number(rawProgress);if(taskStatus)meta.append(statusPill(taskStatus));
-  if(rawProgress!==null&&rawProgress!==undefined&&Number.isFinite(progress))meta.append(el("span","","进度 "+Math.round(progress*PERCENT_SCALE)+"%"));body.append(meta);
-  if(rawProgress!==null&&rawProgress!==undefined&&Number.isFinite(progress)){const track=el("div","pg"),fill=el("i");fill.style.width=Math.max(0,Math.min(1,progress))*PERCENT_SCALE+"%";track.append(fill);body.append(track)}
+  const meta=el("div","meta"),progress=Number(rawProgress),hasProgress=rawProgress!==null&&rawProgress!==undefined&&Number.isFinite(progress),pct=hasProgress?Math.max(0,Math.min(PERCENT_SCALE,progress>0&&progress<1?progress*PERCENT_SCALE:progress)):0;
+  if(taskStatus)meta.append(statusPill(taskStatus));
+  if(hasProgress)meta.append(el("span","","进度 "+Math.round(pct)+"%"));body.append(meta);
+  if(hasProgress){const track=el("div","pg"),fill=el("i");fill.style.width=pct+"%";track.append(fill);body.append(track)}
   const rows=[["任务",taskId,true]];if(runId)rows.push(["运行",String(runId),true]);body.append(kvList(rows));
   if(typeof taskSummary==="string"&&taskSummary.trim())body.append(section("结论",richText(taskSummary)));
 }

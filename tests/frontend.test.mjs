@@ -65,3 +65,46 @@ test("outcomeSource preserves full prefixed outcomeId and resolveOutcomeParams h
     { outcomeId: "task-conclusion:A1", entityId: "A1", kind: "task-conclusion", toolId: "task-detail" },
   );
 });
+
+test("renderTaskBody formats integer percentage progress (0, 1, 75, 100) without multiplying by 100", async () => {
+  const mod = await import("../com.xsec.desktop/frontend/index.js");
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  class Elem {
+    constructor(tag) { this.tagName = tag; this.children = []; this.style = {}; this.attrs = {}; this._t = ""; }
+    set textContent(v) { this._t = String(v ?? ""); this.children = []; }
+    get textContent() { return this._t + this.children.map((c) => c.textContent ?? String(c)).join(""); }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    append(...n) { this.children.push(...n); }
+    replaceChildren(...n) { this.children = [...n]; this._t = ""; }
+    addEventListener() {}
+    removeEventListener() {}
+    remove() {}
+  }
+  const findWidth = (el) => {
+    if (el.style?.width) return el.style.width;
+    for (const c of el.children ?? []) { const w = findWidth(c); if (w) return w; }
+    return null;
+  };
+  globalThis.document = { createElement: (t) => new Elem(t), createElementNS: (_, t) => new Elem(t), createTextNode: (t) => ({ textContent: String(t) }), addEventListener() {}, removeEventListener() {} };
+  globalThis.window = { setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {} };
+  try {
+    for (const [input, want] of [[0, "0%"], [1, "1%"], [75, "75%"], [100, "100%"], [0.75, "75%"]]) {
+      const root = new Elem("div");
+      const ctx = { kind: "workspace-tool", tool: { id: "task-detail", kind: "task-detail", entityId: "task-conclusion:A1" }, workspace: { binding: { projectId: "p1" } } };
+      const host = {
+        apiVersion: 1, context: ctx, onTheme() { return { dispose() {} }; },
+        async request() { return { outcome_id: "task-conclusion:A1", kind: "task-conclusion", status: "completed", details: { id: "A1234567890", progress: input, run_id: "run-1", status: "completed" } }; },
+      };
+      const ctrl = mod.activate(host);
+      await ctrl.mount(root, ctx);
+      await new Promise((r) => setTimeout(r, 20));
+      assert.ok(root.textContent.includes(`进度 ${want}`), `input=${input}: got ${root.textContent}`);
+      assert.equal(findWidth(root), want, `input=${input}: bar width mismatch`);
+      ctrl.dispose();
+    }
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+  }
+});

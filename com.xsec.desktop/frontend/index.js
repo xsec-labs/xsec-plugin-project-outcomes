@@ -578,7 +578,7 @@ function renderTaskBody(body,payload){
     if(output!==null&&output!==undefined&&output!=="")body.append(section("输出",codeBlock(plain(output))));
     return;
   }
-  const info=safe(payload.details)??{},taskId=text(info.id??payload.id),taskStatus=payload.status??info.status,rawProgress=payload.progress??info.progress,runId=payload.run_id??info.run_id,taskSummary=typeof payload.summary==="string"&&payload.summary.trim()?payload.summary:info.summary;
+  const info=safe(payload.details)??{},taskId=text(info.id??payload.id),taskStatus=payload.status??info.status,rawProgress=payload.progress??info.progress,runId=payload.run_id??info.run_id,taskSummary=typeof info.summary==="string"&&info.summary.trim()?info.summary:payload.summary;
   body.append(el("h2","","任务 "+taskId.slice(0,TASK_ID_DISPLAY_LENGTH)));
   const meta=el("div","meta"),progress=Number(rawProgress),hasProgress=rawProgress!==null&&rawProgress!==undefined&&Number.isFinite(progress),pct=hasProgress?Math.max(0,Math.min(PERCENT_SCALE,progress>0&&progress<1?progress*PERCENT_SCALE:progress)):0;
   if(taskStatus)meta.append(statusPill(taskStatus));

@@ -578,12 +578,13 @@ function renderTaskBody(body,payload){
     if(output!==null&&output!==undefined&&output!=="")body.append(section("输出",codeBlock(plain(output))));
     return;
   }
-  body.append(el("h2","","任务 "+text(payload.id).slice(0,TASK_ID_DISPLAY_LENGTH)));
-  const meta=el("div","meta"),progress=Number(payload.progress);if(payload.status)meta.append(statusPill(payload.status));
-  if(payload.progress!==null&&payload.progress!==undefined&&Number.isFinite(progress))meta.append(el("span","","进度 "+Math.round(progress*PERCENT_SCALE)+"%"));body.append(meta);
-  if(payload.progress!==null&&payload.progress!==undefined&&Number.isFinite(progress)){const track=el("div","pg"),fill=el("i");fill.style.width=Math.max(0,Math.min(1,progress))*PERCENT_SCALE+"%";track.append(fill);body.append(track)}
-  const rows=[["任务",text(payload.id),true]];if(payload.run_id)rows.push(["运行",String(payload.run_id),true]);body.append(kvList(rows));
-  if(typeof payload.summary==="string"&&payload.summary.trim())body.append(section("结论",richText(payload.summary)));
+  const info=safe(payload.details)??{},taskId=text(info.id??payload.id),taskStatus=payload.status??info.status,rawProgress=payload.progress??info.progress,runId=payload.run_id??info.run_id,taskSummary=typeof payload.summary==="string"&&payload.summary.trim()?payload.summary:info.summary;
+  body.append(el("h2","","任务 "+taskId.slice(0,TASK_ID_DISPLAY_LENGTH)));
+  const meta=el("div","meta"),progress=Number(rawProgress);if(taskStatus)meta.append(statusPill(taskStatus));
+  if(rawProgress!==null&&rawProgress!==undefined&&Number.isFinite(progress))meta.append(el("span","","进度 "+Math.round(progress*PERCENT_SCALE)+"%"));body.append(meta);
+  if(rawProgress!==null&&rawProgress!==undefined&&Number.isFinite(progress)){const track=el("div","pg"),fill=el("i");fill.style.width=Math.max(0,Math.min(1,progress))*PERCENT_SCALE+"%";track.append(fill);body.append(track)}
+  const rows=[["任务",taskId,true]];if(runId)rows.push(["运行",String(runId),true]);body.append(kvList(rows));
+  if(typeof taskSummary==="string"&&taskSummary.trim())body.append(section("结论",richText(taskSummary)));
 }
 function renderEvidenceList(state,body,rows){
   body.style.padding="0";

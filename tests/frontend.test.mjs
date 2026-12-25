@@ -31,3 +31,37 @@ test("activate returns a controller that can be disposed before it is mounted", 
   assert.deepEqual(Object.keys(controller).sort(), ["dispose", "mount", "update"]);
   assert.doesNotThrow(() => controller.dispose());
 });
+
+test("outcomeSource preserves full prefixed outcomeId and resolveOutcomeParams handles both prefixed and bare IDs", async () => {
+  const { outcomeSource, resolveOutcomeParams } = await import(pathToFileURL(frontend).href);
+
+  assert.deepEqual(
+    outcomeSource({ mode: "interactive" }, { kind: "report", outcome_id: "report:R1", entity_id: "R1" }),
+    { toolId: "report-detail", outcomeId: "report:R1", entityId: "R1" },
+  );
+  assert.deepEqual(
+    outcomeSource({ mode: "interactive" }, { kind: "finding", entity_id: "F9" }),
+    { toolId: "finding-detail", outcomeId: "finding:F9", entityId: "F9" },
+  );
+  assert.deepEqual(
+    outcomeSource({ mode: "interactive" }, { kind: "task-conclusion", outcome_id: "task-conclusion:A1", assignment_id: "A1" }),
+    { toolId: "task-detail", outcomeId: "task-conclusion:A1", entityId: "A1" },
+  );
+  assert.equal(
+    outcomeSource({ mode: "observe" }, { kind: "task-conclusion", outcome_id: "task-conclusion:A1", assignment_id: "A1" }),
+    undefined,
+  );
+
+  assert.deepEqual(
+    resolveOutcomeParams({ tool: "report-detail", entityId: "report:R1" }),
+    { outcomeId: "report:R1" },
+  );
+  assert.deepEqual(
+    resolveOutcomeParams({ tool: "report-detail", entityId: "R1" }),
+    { outcomeId: "report:R1", entityId: "R1", kind: "report", toolId: "report-detail" },
+  );
+  assert.deepEqual(
+    resolveOutcomeParams({ tool: "task-detail", entityId: "A1" }),
+    { outcomeId: "task-conclusion:A1", entityId: "A1", kind: "task-conclusion", toolId: "task-detail" },
+  );
+});

@@ -186,6 +186,10 @@ test("the frontend lays out in light and dark at 1440, 880, 560 and 320 px witho
             assert.equal(m.cta?.labelVisible, width > ICON_ONLY_WIDTH, `${label}: CTA label visibility`);
             if (width <= ICON_ONLY_WIDTH) assert.equal(m.cta.width, 28, `${label}: the icon-only CTA is not 28px wide`);
             else assert.ok(m.cta.width > 28, `${label}: the CTA lost its label`);
+            assert.deepEqual(m.kvOverlaps, [], `${label}: detail metadata labels overlap values`);
+            assert.ok(!m.kvLabels.includes("evidence_json") && !m.kvLabels.includes("references_json"), `${label}: raw *_json columns should not clutter KV list`);
+            assert.equal(m.kvLabels.filter((item) => item === "来源").length, 1, `${label}: 来源 should appear once`);
+            assert.ok(m.kvLabels.includes("指纹") && m.kvLabels.includes("版本"), `${label}: fingerprint and version should be localized`);
           }
           if (SCREENSHOT_DIR) {
             const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });

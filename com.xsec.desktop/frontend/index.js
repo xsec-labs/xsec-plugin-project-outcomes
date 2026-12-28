@@ -141,7 +141,7 @@ svg { width: 16px; height: 16px; flex: none; }
 .body { flex: 1; min-height: 0; padding: 12px 14px 20px; overflow-y: auto; }
 .body h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 12px; color: var(--ui-muted); font-size: 12px; }
-.pill { height: 20px; padding: 0 7px; border-radius: 5px; background: var(--ui-subtle); color: var(--t); font-size: 11px; font-weight: 600; line-height: 20px; --t: var(--ui-muted); }
+.pill { max-width: 100%; height: 20px; padding: 0 7px; overflow: hidden; border-radius: 5px; background: var(--ui-subtle); color: var(--t); font-size: 11px; font-weight: 600; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; --t: var(--ui-muted); }
 .pill.c { background: var(--ui-danger); color: var(--ui-surface); }
 .pill.h { --t: var(--ui-danger); }
 .pill.m { --t: var(--ui-orange); }
@@ -150,9 +150,9 @@ svg { width: 16px; height: 16px; flex: none; }
 .pill.run, .pill.l { --t: var(--ui-accent); }
 .pg { height: 4px; margin: 2px 0 10px; overflow: hidden; border-radius: 2px; background: var(--ui-subtle); }
 .pg i { display: block; height: 100%; background: var(--ui-fill); }
-.kv { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 5px 10px; margin: 0; padding: 10px 0; border-top: 1px solid var(--ui-hair); }
-.kv dt { color: var(--ui-muted); font-size: 12px; line-height: 19px; }
-.kv dd { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); gap: 6px 12px; align-items: baseline; margin: 0; padding: 10px 0; border-top: 1px solid var(--ui-hair); }
+.kv dt { min-width: 0; max-width: 132px; overflow: hidden; color: var(--ui-muted); font-size: 12px; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
+.kv dd { min-width: 0; margin: 0; overflow: hidden; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
 .mono { font: 12px/19px var(--ui-mono); }
 .sec { padding: 10px 0 2px; border-top: 1px solid var(--ui-hair); }
 .sec h3 { display: flex; align-items: center; margin: 0 0 4px; color: var(--ui-muted); font-size: 12px; font-weight: 600; }
@@ -173,6 +173,7 @@ svg { width: 16px; height: 16px; flex: none; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 560px) { .cta { width: 28px; padding: 0; justify-content: center; } .cta-label { display: none; } }
+@media (max-width: 420px) { .kv dt { max-width: 104px; } }
 @supports (color: color-mix(in srgb, red 50%, blue)) {
   :root { --ui-orange: color-mix(in srgb, var(--ui-danger) 45%, var(--ui-warning)); }
   ::selection { background: color-mix(in srgb, var(--ui-accent) 28%, transparent); }
@@ -190,16 +191,17 @@ const TOOL_TITLE={"project-outcomes":"项目成果","finding-detail":"漏洞详�
 const KIND_ICON={finding:"warn",evidence:"file",report:"report","shared-finding":"warn","passive-finding":"warn","task-conclusion":"check"};
 const SOURCE={finding:"finding-detail",evidence:"evidence-detail",report:"report-detail","task-conclusion":"task-detail"};
 const TOOL_KIND={"finding-detail":"finding","evidence-detail":"evidence","report-detail":"report","task-detail":"task-conclusion"};
-const FIELD={description:"说明",impact:"影响",reproduction_steps:"复现步骤",remediation:"修复建议",confidence:"置信度",endpoint:"端点",parameter:"参数",executive_summary:"执行摘要",scope:"范围",methodology:"方法",limitations:"限制",conclusion:"结论",filename:"文件名",kind:"类别",content_type:"内容类型",sha256:"SHA256",assignment_id:"任务",run_id:"运行",finding_id:"漏洞 ID",report_id:"报告 ID"};
+const FIELD={description:"说明",impact:"影响",reproduction_steps:"复现步骤",remediation:"修复建议",confidence:"置信度",endpoint:"端点",parameter:"参数",source:"来源",fingerprint:"指纹",version:"版本",cwe:"CWE",cvss:"CVSS",rule_id:"规则",rule_version:"规则版本",flow_id:"流量 ID",asset_id:"资产 ID",node_id:"节点 ID",found_by:"发现者",executive_summary:"执行摘要",scope:"范围",methodology:"方法",limitations:"限制",conclusion:"结论",filename:"文件名",kind:"类别",content_type:"内容类型",sha256:"SHA256",assignment_id:"任务",run_id:"运行",finding_id:"漏洞 ID",report_id:"报告 ID"};
 // 严重度：危、高、中、低；表里没有的值原样显示。
 const SEVERITY={critical:["危","c"],high:["高","h"],medium:["中","m"],low:["低","l"],info:["信息","k"],informational:["信息","k"]};
-const CONFIDENCE={high:"高",medium:"中",low:"低"};
+const CONFIDENCE={high:"高",medium:"中",low:"低",verified:"已验证",certain:"确信",firm:"较高",tentative:"待确认"};
 const STATUS={active:["进行中","run"],running:["运行中","run"],starting:["启动中","run"],in_progress:["进行中","run"],queued:["等待运行","warn"],waiting:["等待运行","warn"],draft:["待复核","warn"],open:["待复核","warn"],pending:["待处理","warn"],waiting_user:["等待用户","warn"],waiting_permission:["等待权限","warn"],interrupted:["已中断","warn"],completed:["已完成","ok"],done:["已完成","ok"],final:["可交付","ok"],verified:["已验证","ok"],resolved:["已解决","ok"],accepted:["已确认","run"],confirmed:["已确认","ok"],new:["新增","ok"],failed:["失败","h"],error:["出错","h"],invalid:["无效","h"],idle:["空闲",""],paused:["已暂停",""],archived:["已归档",""],cancelled:["已取消",""],canceled:["已取消",""],stopped:["已停止",""],closed:["已关闭",""],stale:["已过期",""],duplicate:["重复",""]};
 // 叙述性字段按这个顺序成节；内容和前面的节相同的会跳过。
 const SECTIONS=[["description","说明"],["executive_summary","执行摘要"],["scope","范围"],["methodology","方法"],["limitations","限制"],["reproduction_steps","复现步骤"],["impact","影响"],["remediation","修复建议"],["conclusion","结论"]];
-const KV_KEYS=["endpoint","parameter","sha256","kind","content_type","assignment_id","run_id","finding_id","report_id"];
-const MONO_KEYS=new Set(["endpoint","parameter","sha256","assignment_id","run_id","finding_id","report_id"]);
-const HIDDEN_KEYS=new Set(["confidence","id","project_id","storage_path","upload_expires_at","created_at","updated_at","title","severity","status","summary","filename","size_bytes"]);
+const KV_KEYS=["endpoint","parameter","source","cwe","cvss","rule_id","fingerprint","sha256","kind","content_type","version","assignment_id","run_id","finding_id","report_id"];
+const MONO_KEYS=new Set(["endpoint","parameter","fingerprint","sha256","rule_id","flow_id","asset_id","node_id","assignment_id","run_id","finding_id","report_id"]);
+const HASH_KEYS=new Set(["sha256","fingerprint"]);
+const HIDDEN_KEYS=new Set(["confidence","id","project_id","storage_path","upload_expires_at","created_at","updated_at","title","severity","status","summary","filename","size_bytes","evidence_json","references_json"]);
 const PAGE_SIZE=50;
 const PERCENT_SCALE=100;
 const SEARCH_DEBOUNCE_MS=300;
@@ -527,7 +529,7 @@ function richText(value){
 }
 function kvList(rows){
   const dl=el("dl","kv");
-  for(const[label,value,mono,full]of rows){const dd=el("dd",mono?"mono":"",value);dd.title=full??value;dl.append(el("dt","",label),dd)}
+  for(const[label,value,mono,full]of rows){const dt=el("dt","",label),dd=el("dd",mono?"mono":"",value);dt.title=label;dd.title=full??value;dl.append(dt,dd)}
   return dl;
 }
 function middle(value){return value.length>HASH_HEAD+HASH_TAIL+1?value.slice(0,HASH_HEAD)+"…"+value.slice(-HASH_TAIL):value}
@@ -553,15 +555,18 @@ function renderOutcomeBody(state,body,detail){
   for(const key of KV_KEYS){
     used.add(key);const value=info[key];
     if(!show(value)||key==="content_type"&&detail.kind==="evidence")continue;
-    const rendered=String(value);facts.push([FIELD[key]??key,key==="sha256"?middle(rendered):rendered,MONO_KEYS.has(key),rendered]);
+    const rendered=String(value);facts.push([FIELD[key]??key,HASH_KEYS.has(key)?middle(rendered):rendered,MONO_KEYS.has(key),rendered]);
   }
-  const source=text(detail.source_label,"");if(source&&detail.kind!=="evidence"&&source!==CRUMB[detail.kind]&&source!==KIND_LABEL[detail.kind])facts.splice(Math.min(2,facts.length),0,["来源",source,false,source]);
+  const source=text(detail.source_label,"");
+  if(source&&detail.kind!=="evidence"&&source!==CRUMB[detail.kind]&&source!==KIND_LABEL[detail.kind]&&source!==text(info.endpoint,"")&&!show(info.source))facts.splice(Math.min(2,facts.length),0,["来源",source,false,source]);
   const summary=text(detail.summary,"");
   if(summary){seen.add(summary.trim());sections.push(section(typeof info.executive_summary==="string"&&info.executive_summary.trim()===summary.trim()?"执行摘要":"摘要",richText(summary)))}
   for(const[key,label]of SECTIONS){used.add(key);const value=info[key];if(typeof value!=="string"||!value.trim()||seen.has(value.trim()))continue;seen.add(value.trim());sections.push(section(label,richText(value)))}
   for(const[key,value]of Object.entries(info)){
     if(used.has(key)||HIDDEN_KEYS.has(key)||!show(value))continue;
-    const rendered=String(value);if(rendered.length<=SHORT_VALUE_LENGTH&&!rendered.includes("\n"))facts.push([FIELD[key]??key,rendered,false,rendered]);
+    const rendered=String(value);
+    if(key.endsWith("_json")&&(rendered==="[]"||rendered==="{}"))continue;
+    if(rendered.length<=SHORT_VALUE_LENGTH&&!rendered.includes("\n"))facts.push([FIELD[key]??key,rendered,MONO_KEYS.has(key),rendered]);
   }
   if(facts.length)body.append(kvList(facts));
   const preview=renderPreview(detail);if(preview)sections.unshift(preview);

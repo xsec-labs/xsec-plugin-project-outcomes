@@ -15,15 +15,22 @@ const DETAIL = {
   title: OUTCOMES[0].title,
   severity: "high",
   status: "open",
+  source_label: "POST https://etzl.fdekyy.com.cn/api/config/module",
   summary: OUTCOMES[0].summary,
   updated_at: 1765000000,
   details: {
     description: "/api/v1/admin/users 只校验了登录状态，没有校验管理员角色。",
     impact: "普通用户可以枚举全部账号的邮箱与手机号。",
-    endpoint: "/api/v1/admin/users",
+    endpoint: "POST https://etzl.fdekyy.com.cn/api/config/module",
+    source: "https://etzl.fdekyy.com.cn/ 授权测试",
+    evidence_json: "[]",
+    references_json: "[]",
+    fingerprint: "a4adc412bc566171878e1434d6cc3e050a329c0674ee915a3b8e3a61157b98f8",
+    version: 1,
+    custom_unmapped_metadata_key: "custom-val",
     reproduction_steps: "1. 使用普通账号登录\n2. 请求 /api/v1/admin/users\n3. 响应包含全部用户记录",
     remediation: "在路由中间件中校验管理员角色。",
-    confidence: "high",
+    confidence: "verified",
   },
 };
 
@@ -89,9 +96,21 @@ function measure() {
       if (kids[i - 1].rect.right > kids[i].rect.left + 1) overlaps.push(`${bar.className}: ${kids[i - 1].name} / ${kids[i].name}`);
     }
   }
-  const overflow = [...root.querySelectorAll(".app, .head, .bar, .body, .list-wrap, .foot")]
+  const overflow = [...root.querySelectorAll(".app, .head, .bar, .body, .list-wrap, .foot, .kv")]
     .filter((node) => node.scrollWidth > node.clientWidth + 1)
     .map((node) => node.className || node.tagName);
+  const kvOverlaps = [];
+  const kvLabels = [];
+  for (const dt of root.querySelectorAll(".kv dt")) {
+    kvLabels.push(dt.textContent);
+    const dd = dt.nextElementSibling;
+    if (!dd || dd.tagName !== "DD") continue;
+    const dtRect = box(dt);
+    const ddRect = box(dd);
+    const clipped = getComputedStyle(dt).overflowX === "hidden";
+    const dtRight = clipped ? dtRect.right : Math.max(dtRect.right, dtRect.left + inkWidth(dt));
+    if (dtRight > ddRect.left - 1) kvOverlaps.push(`${dt.textContent} / ${dd.textContent}`);
+  }
   const title = root.querySelector(".head .title");
   const crumb = root.querySelector(".crumb-root");
   const cta = root.querySelector(".cta");
@@ -100,6 +119,8 @@ function measure() {
     pageWidth: document.documentElement.scrollWidth,
     overflow,
     overlaps,
+    kvOverlaps,
+    kvLabels,
     background: getComputedStyle(root.querySelector(".app")).backgroundColor,
     title: title && { text: title.textContent, color: getComputedStyle(title).color, squeezed: inkWidth(title) > box(title).width + 1 },
     crumb: crumb && { text: crumb.textContent, squeezed: inkWidth(crumb) > box(crumb).width + 1, color: getComputedStyle(crumb.parentElement).color },
